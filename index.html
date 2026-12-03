@@ -447,6 +447,11 @@ function flip(){dark=!dark;try{localStorage.setItem('cp-dark',dark?'1':'0')}catc
  c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
  c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip()}});
 }
+
+/* ---- auto-update: if a newer version is published, reload once ---- */
+const APP_V='3';
+async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APP_V='(\d+)'/);if(m&&+m[1]>+APP_V){let done=false;try{done=sessionStorage.getItem('cp-up')===m[1];sessionStorage.setItem('cp-up',m[1])}catch(e){}if(!done)location.reload()}}catch(e){}}
+checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 render();sync();
 }
 </script>
