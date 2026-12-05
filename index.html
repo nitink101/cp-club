@@ -41,6 +41,7 @@ label{display:block;font-weight:700;font-size:15px;margin:12px 0 6px}
 .row2{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .big{font-size:22px;font-weight:900;white-space:nowrap}
 .num{width:110px;text-align:center;font-size:22px;font-weight:900;padding:8px}
+.hm{display:flex;align-items:center;gap:4px;font-weight:800}.num.sm2{width:64px;font-size:20px;padding:8px 4px}.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}.steps button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:8px 0;font:inherit;font-weight:800;cursor:pointer}
 .link.inl{padding:0;font-size:14px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;border:0;padding:0;margin:8px 0 2px}
 input[type=range]:focus{outline:none}
@@ -163,7 +164,7 @@ html.dark .cord .knob{box-shadow:0 0 14px 4px rgba(242,201,76,.35)}
     <button class="btn" id="pgSave" style="margin-top:10px">Save progress</button>
    </div>
    <div id="mAu" class="card">
-    <div class="row2"><b>Listened up to</b><b id="auVal" class="big">0h 00m</b></div>
+    <div class="row2"><b>Listened up to</b><span class="hm"><input id="auH" class="num sm2" type="number" inputmode="numeric" min="0" aria-label="Hours">h<input id="auM" class="num sm2" type="number" inputmode="numeric" min="0" max="59" aria-label="Minutes">m</span></div><div class="steps"><button data-au="-5">−5m</button><button data-au="-1">−1m</button><button data-au="1">+1m</button><button data-au="5">+5m</button></div>
     <input type="range" id="auR" min="0" max="100" step="1" value="0" aria-label="Time listened">
     <p class="mute small">of <span id="auTot"></span> · <button class="link inl" data-settot="1">change</button></p>
     <button class="btn" id="auSave" style="margin-top:10px">Save progress</button>
@@ -341,7 +342,7 @@ function renderHome(){
  } else {
   $('nextTxt').textContent=g.totalMin?`${fmtT(g.min||0)} of ${fmtT(g.totalMin)} listened`:'Set up your audiobook below';
   $('auTot').textContent=g.totalMin?fmtT(g.totalMin):'?';$('auR').max=g.totalMin||100;
-  if(!dragging){$('auR').value=g.min||0;$('auVal').textContent=fmtT(g.min||0);paintR($('auR'))}
+  if(!dragging&&!document.activeElement?.closest?.('.hm')){$('auR').value=g.min||0;showAu(g.min||0);paintR($('auR'))}
  }
  const dn=Math.min(30,Math.max(0,dayNum())),pace=dn/30*100;
  $('race').innerHTML=P.map(p=>{const t=stats(p);return `<div class="r"><span class="nm t${p}">${esc(name(p))}</span><div class="bar"><i class="b${p}" style="width:${t.pct}%"></i>${dn>0?`<span class="pace" style="left:calc(${pace}% - 1px)"></span>`:''}</div><span class="v">${Math.floor(t.pct)}%</span></div>`}).join('');
@@ -392,10 +393,10 @@ function renderRes(){
 function toast(t,canUndo){$('toastTx').textContent=t;$('undoBtn').hidden=!canUndo;$('toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,canUndo?5000:3000)}
 let setting=false;
 const paintR=r=>r.style.setProperty('--p',((+r.value-(+r.min||0))/((+r.max||100)-(+r.min||0))*100||0)+'%');
-function setProg(patch,msg){
+function setProg(patch,msg,log=true){
  const old=prog(me);undo={...old,days:{...(old.days||{})}};
  const nu={...old,...patch,at:Date.now()};
- nu.days={...(old.days||{})};nu.days[today()]=+pctFor(nu).toFixed(2);
+ nu.days={...(old.days||{})};if(log)nu.days[today()]=+pctFor(nu).toFixed(2);
  dragging=false;write('prog/'+me,nu);
  if(msg){toast(msg,true);$('ring').classList.remove('pop');void $('ring').offsetWidth;$('ring').classList.add('pop')}
 }
@@ -404,16 +405,22 @@ $('startBtn').onclick=async()=>{const a=$('nA').value.trim(),b=$('nB').value.tri
 $('whoBtns').onclick=e=>{const b=e.target.closest('[data-who]');if(!b)return;me=b.dataset.who;try{localStorage.setItem('cp-me',me)}catch(x){}star=0;$('rTx').value='';render()};
 $('meBtn').onclick=()=>{me=null;render()};
 $('doneBtn').onclick=()=>{const g=prog(me),d=Math.min(N,(g.done||0)+1);const gain=pctOf(d,0)-pctFor(g);setProg({done:d,part:0},d>=N?'You finished the book!':`Nice! ${chName(d-1)} done (+${gain.toFixed(1)}%)`)};
-$('modeSeg').onclick=e=>{const b=e.target.closest('[data-mode]');if(!b||b.dataset.mode===prog(me).mode)return;setting=false;setProg({mode:b.dataset.mode},null)};
+$('modeSeg').onclick=e=>{const b=e.target.closest('[data-mode]');if(!b||b.dataset.mode===prog(me).mode)return;setting=false;setProg({mode:b.dataset.mode},null,false)};
 $('partR').oninput=()=>{dragging=true;$('partVal').textContent=$('partR').value+'%';paintR($('partR'))};
 $('partR').onchange=()=>{setProg({part:+$('partR').value/100},'Saved: '+$('partR').value+'% into '+chName(prog(me).done||0))};
 $('pgR').oninput=()=>{dragging=true;$('pgNum').value=$('pgR').value;paintR($('pgR'))};
 $('pgNum').oninput=()=>{dragging=true;$('pgR').value=$('pgNum').value;paintR($('pgR'))};
 $('pgSave').onclick=()=>{const g=prog(me),p=Math.max(0,Math.min(g.total,parseInt($('pgNum').value,10)||0));const gain=p/g.total*100-pctFor(g);setProg({page:p},`Saved: page ${p}`+(gain>0?` (+${gain.toFixed(1)}%)`:''))};
-$('auR').oninput=()=>{dragging=true;$('auVal').textContent=fmtT(+$('auR').value);paintR($('auR'))};
-$('auSave').onclick=()=>{const g=prog(me),m=+$('auR').value;const gain=m/g.totalMin*100-pctFor(g);setProg({min:m},`Saved: ${fmtT(m)} listened`+(gain>0?` (+${gain.toFixed(1)}%)`:''))};
+const showAu=m=>{$('auH').value=Math.floor(m/60);$('auM').value=Math.round(m%60)};
+const auFromInputs=()=>Math.max(0,Math.min(prog(me).totalMin||0,(parseInt($('auH').value,10)||0)*60+(parseInt($('auM').value,10)||0)));
+$('auR').oninput=()=>{dragging=true;showAu(+$('auR').value);paintR($('auR'))};
+$('auR').onchange=()=>$('auSave').click();
+$('pgR').onchange=()=>$('pgSave').click();
+[$('auH'),$('auM')].forEach(i=>i.oninput=()=>{dragging=true;$('auR').value=auFromInputs();paintR($('auR'))});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-au]');if(!b)return;dragging=true;const m=Math.max(0,Math.min(prog(me).totalMin||0,auFromInputs()+ +b.dataset.au));$('auR').value=m;showAu(m);paintR($('auR'))});
+$('auSave').onclick=()=>{const g=prog(me),m=auFromInputs();const gain=m/g.totalMin*100-pctFor(g);setProg({min:m},`Saved: ${fmtT(m)} listened`+(gain>0?` (+${gain.toFixed(1)}%)`:''))};
 document.addEventListener('click',e=>{if(e.target.closest('[data-settot]')){const g=prog(me);setting=true;$('setPg').value=g.total||'';$('setH').value=g.totalMin?Math.floor(g.totalMin/60):'';$('setM').value=g.totalMin?g.totalMin%60:'';renderHome()}});
-$('setSave').onclick=()=>{const g=prog(me);if(g.mode==='pg'){const t=parseInt($('setPg').value,10);if(!(t>0)){toast('Enter the number of pages',false);return}setting=false;setProg({total:t,page:Math.min(g.page||0,t)},null)}else{const t=(parseInt($('setH').value,10)||0)*60+(parseInt($('setM').value,10)||0);if(!(t>0)){toast('Enter the audiobook length',false);return}setting=false;setProg({totalMin:t,min:Math.min(g.min||0,t)},null)}};
+$('setSave').onclick=()=>{const g=prog(me);if(g.mode==='pg'){const t=parseInt($('setPg').value,10);if(!(t>0)){toast('Enter the number of pages',false);return}setting=false;setProg({total:t,page:Math.min(g.page||0,t)},null,false)}else{const t=(parseInt($('setH').value,10)||0)*60+(parseInt($('setM').value,10)||0);if(!(t>0)){toast('Enter the audiobook length',false);return}setting=false;setProg({totalMin:t,min:Math.min(g.min||0,t)},null,false)}};
 $('fixBtn').onclick=()=>{renderSheet();$('sheet').hidden=false};
 $('closeSheet').onclick=()=>$('sheet').hidden=true;
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').hidden=true;const b=e.target.closest('[data-ch]');if(b){setProg({done:+b.dataset.ch,part:0},'Set: '+chName(+b.dataset.ch-1)+' done');renderSheet()}};
@@ -449,7 +456,7 @@ function flip(){dark=!dark;try{localStorage.setItem('cp-dark',dark?'1':'0')}catc
 }
 
 /* ---- auto-update: if a newer version is published, reload once ---- */
-const APP_V='3';
+const APP_V='4';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APP_V='(\d+)'/);if(m&&+m[1]>+APP_V){let done=false;try{done=sessionStorage.getItem('cp-up')===m[1];sessionStorage.setItem('cp-up',m[1])}catch(e){}if(!done)location.reload()}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 render();sync();
